@@ -19,14 +19,25 @@ permissions:
 
 jobs:
   review:
-    # Drafts are not reviewed; pull requests from forks get no secrets.
-    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    # Drafts are not reviewed; pull requests from forks and from Dependabot get no secrets.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # No credentials in .git/config: the model can read every file in the workspace.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      # Organisation guide, read-only, outside the reviewed tree.
+      - uses: actions/checkout@v4
+        with:
+          repository: delfi-systems/.github
+          path: .org-defaults
+          sparse-checkout: CONTRIBUTING.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
       - name: App token
         id: app-token
@@ -34,6 +45,9 @@ jobs:
         with:
           app-id: ${{ secrets.REVIEW_APP_ID }}
           private-key: ${{ secrets.REVIEW_APP_KEY }}
+          # Only what a review needs, not every permission of the App.
+          permission-contents: read
+          permission-pull-requests: write
 
       - name: Review
         uses: anthropics/claude-code-action@v1
@@ -41,16 +55,16 @@ jobs:
           github_token: ${{ steps.app-token.outputs.token }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review --comment:*),Bash(gh pr comment:*),Bash(git log:*)"
           prompt: |
             REPO: ${{ github.repository }}
             PR: #${{ github.event.pull_request.number }}
 
             Review this pull request.
-            1. Read CONTRIBUTING.md of the organisation (delfi-systems/.github) and AGENTS.md of this repository, if present, and follow them.
+            1. Read `.org-defaults/CONTRIBUTING.md` (the organisation guide) and AGENTS.md of this repository, if present, and follow them.
             2. Read the diff with `gh pr diff ${{ github.event.pull_request.number }}` and the affected files where needed.
             3. Post every concrete finding as an inline comment: location (file:line), problem, suggested fix, severity (blocker, major, minor, nit).
-            4. Finish with exactly one summary review via `gh pr review ${{ github.event.pull_request.number }} --comment --body-file <file>`.
+            4. Finish with exactly one summary review via `gh pr review --comment --body-file <file> ${{ github.event.pull_request.number }}`.
                Write it in German and in two parts: "## Für Menschen" (a few lines, a picture if one helps),
                then all detail inside <details><summary>Für Agents</summary> ... </details>.
             Never approve, never merge, never push. A person gives the approval.

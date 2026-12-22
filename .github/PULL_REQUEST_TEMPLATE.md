@@ -1,5 +1,5 @@
 ## Für Menschen
-<Bild zuerst: Diagramm als Mermaid oder SVG (docs/pr-assets/<name>.svg, eingebunden mit ![Überblick](…)), bei Oberflächen ein Screenshot der echten App mit Rahmen oder Pfeil, bei Code ein Bild von Datei, Stelle und Änderung.>
+<Bild zuerst: Diagramm als Mermaid oder SVG (`docs/pr-assets/<name>.svg`, eingebunden mit `![Überblick](…)`), bei Oberflächen ein Screenshot der echten App mit Rahmen oder Pfeil, bei Code ein Bild von Datei, Stelle und Änderung.>
 
 <Höchstens drei Sätze: was ändert sich, warum, wo passt es ins Ganze.>
 
