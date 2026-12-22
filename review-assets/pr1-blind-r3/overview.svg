@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" font-family="Arial, Helvetica, sans-serif">
+  <title>Überblick: KI-Review-Starter, Schritte und Befunde (Kopf 847c7d5)</title>
+  <defs><marker id="a-57606A" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606A"/></marker><marker id="a-CF222E" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#CF222E"/></marker></defs>
+  <rect width="1000" height="660" fill="#FFFFFF"/>
+  <text x="24" y="40" font-size="20" font-weight="bold" fill="#024488">delfi-systems/.github #1 · KI-Review-Starter, dritte blinde Runde</text>
+  <text x="24" y="64" font-size="13" fill="#57606A">Kopf 847c7d5 · grün = geprüft und in Ordnung · rot = Fehler · orange = klein · grau = Nit</text>
+  <text x="300" y="84" font-size="13" font-weight="bold" fill="#1F2328">workflow-templates/ai-review.yml</text>
+  
+  <rect x="300" y="92" width="300" height="64" rx="8" fill="#F0F7F1" stroke="#2DA44E" stroke-width="1.5"/>
+  <text x="312" y="114" font-size="14" font-weight="bold" fill="#1F2328">1  checkout (PR)</text>
+  <text x="312" y="134" font-size="12" fill="#57606A">persist-credentials: false</text><line x1="450" y1="156" x2="450" y2="168" stroke="#57606A" stroke-width="2"  marker-end="url(#a-57606A)"/>
+  <rect x="300" y="170" width="300" height="64" rx="8" fill="#F0F7F1" stroke="#2DA44E" stroke-width="1.5"/>
+  <text x="312" y="192" font-size="14" font-weight="bold" fill="#1F2328">2  checkout .github</text>
+  <text x="312" y="212" font-size="12" fill="#57606A">nur CONTRIBUTING.md</text><line x1="450" y1="234" x2="450" y2="246" stroke="#57606A" stroke-width="2"  marker-end="url(#a-57606A)"/>
+  <rect x="300" y="248" width="300" height="64" rx="8" fill="#F0F7F1" stroke="#2DA44E" stroke-width="1.5"/>
+  <text x="312" y="270" font-size="14" font-weight="bold" fill="#1F2328">3  App-Token</text>
+  <text x="312" y="290" font-size="12" fill="#57606A">contents: read, pull-requests: write</text><line x1="450" y1="312" x2="450" y2="324" stroke="#57606A" stroke-width="2"  marker-end="url(#a-57606A)"/>
+  <rect x="300" y="326" width="300" height="64" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="312" y="348" font-size="14" font-weight="bold" fill="#1F2328">4  frühere Inline-Befunde</text>
+  <text x="312" y="368" font-size="12" fill="#57606A">GraphQL → .review-context/*.jsonl</text><line x1="450" y1="390" x2="450" y2="402" stroke="#57606A" stroke-width="2"  marker-end="url(#a-57606A)"/>
+  <rect x="300" y="404" width="300" height="64" rx="8" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.5"/>
+  <text x="312" y="426" font-size="14" font-weight="bold" fill="#1F2328">5  Claude (acceptEdits)</text>
+  <text x="312" y="446" font-size="12" fill="#57606A">Allowlist: Inline-Kommentar,</text><text x="312" y="463" font-size="12" fill="#57606A">gh pr diff, gh pr view</text><line x1="450" y1="468" x2="450" y2="480" stroke="#57606A" stroke-width="2"  marker-end="url(#a-57606A)"/>
+  <rect x="300" y="482" width="300" height="64" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+  <text x="312" y="504" font-size="14" font-weight="bold" fill="#1F2328">6  Post summary</text>
+  <text x="312" y="524" font-size="12" fill="#57606A">grep auf Token-Muster,</text><text x="312" y="541" font-size="12" fill="#57606A">gh pr review --comment</text>
+  <rect x="554" y="334" width="30" height="22" rx="11" fill="#57606A"/>
+  <text x="561" y="349" font-size="12" font-weight="bold" fill="#FFFFFF">F3</text>
+  <rect x="554" y="412" width="30" height="22" rx="11" fill="#CF222E"/>
+  <text x="561" y="427" font-size="12" font-weight="bold" fill="#FFFFFF">F1</text>
+  <rect x="554" y="490" width="30" height="22" rx="11" fill="#BC4C00"/>
+  <text x="561" y="505" font-size="12" font-weight="bold" fill="#FFFFFF">F2</text><text x="640" y="104" font-size="15" font-weight="bold" fill="#CF222E">F1: Weg des App-Tokens</text>
+  <rect x="640" y="116" width="330" height="58" rx="8" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="652" y="138" font-size="14" font-weight="bold" fill="#1F2328">Action, vor Schritt 5</text>
+  <text x="652" y="158" font-size="12" fill="#57606A">git remote set-url origin</text><text x="652" y="175" font-size="12" fill="#57606A">https://x-access-token:ghs_…@github.com/…</text><line x1="805" y1="174" x2="805" y2="196" stroke="#CF222E" stroke-width="2"  marker-end="url(#a-CF222E)"/>
+  <rect x="640" y="198" width="330" height="58" rx="8" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="652" y="220" font-size="14" font-weight="bold" fill="#1F2328">.git/config</text>
+  <text x="652" y="240" font-size="12" fill="#57606A">Read(./.git/**) sperrt Read, cat, grep …</text><text x="652" y="257" font-size="12" fill="#57606A">aber nicht git selbst</text><line x1="805" y1="256" x2="805" y2="278" stroke="#CF222E" stroke-width="2"  marker-end="url(#a-CF222E)"/>
+  <rect x="640" y="280" width="330" height="76" rx="8" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.5"/>
+  <text x="652" y="302" font-size="14" font-weight="bold" fill="#CF222E">git remote -v  ·  git config --get …</text>
+  <text x="652" y="322" font-size="12" fill="#57606A">read-only, ohne Freigabe erlaubt</text><text x="652" y="339" font-size="12" fill="#57606A">lokal nachgestellt (Claude Code 2.1.355):</text><text x="652" y="356" font-size="12" fill="#57606A">Token steht im Ergebnis</text><line x1="805" y1="356" x2="805" y2="378" stroke="#CF222E" stroke-width="2"  marker-end="url(#a-CF222E)"/>
+  <rect x="640" y="380" width="330" height="58" rx="8" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="652" y="402" font-size="14" font-weight="bold" fill="#1F2328">Ausgabe: Zusammenfassung oder Inline</text>
+  <text x="652" y="422" font-size="12" fill="#57606A">Filter erkennen nur das Token wörtlich;</text><text x="652" y="439" font-size="12" fill="#57606A">umgeschrieben geht es durch</text><line x1="640" y1="300" x2="604" y2="436" stroke="#CF222E" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a-CF222E)"/><rect x="640" y="452" width="330" height="40" rx="8" fill="#F0F7F1" stroke="#2DA44E" stroke-width="1.5"/><text x="652" y="477" font-size="13" fill="#1A7F37" font-weight="bold">Fix: "Bash(git:*)" in --disallowedTools</text><rect x="24" y="92" width="246" height="400" rx="10" fill="#F0F7F1" stroke="#2DA44E" stroke-width="1.5"/>
+  <text x="38" y="118" font-size="15" font-weight="bold" fill="#1A7F37">Vorlagen und Leitfaden</text><text x="38" y="150" font-size="13" fill="#1F2328">✓ PULL_REQUEST_TEMPLATE.md</text><text x="54" y="168" font-size="12" fill="#57606A">rendert (POST /markdown)</text><text x="38" y="198" font-size="13" fill="#1F2328">✓ ISSUE_TEMPLATE/bug.md, feature.md</text><text x="54" y="216" font-size="12" fill="#57606A">Front Matter gültig</text><text x="38" y="246" font-size="13" fill="#1F2328">✓ ISSUE_TEMPLATE/config.yml</text><text x="54" y="264" font-size="12" fill="#57606A">Schema gültig</text><text x="38" y="294" font-size="13" fill="#1F2328">✓ CONTRIBUTING.md, README.md</text><text x="54" y="312" font-size="12" fill="#57606A">Bild-Adressen stimmen</text><text x="38" y="342" font-size="13" fill="#1F2328">✓ ablauf.svg, org-defaults.svg</text><text x="54" y="360" font-size="12" fill="#57606A">xmllint gültig</text><text x="38" y="390" font-size="13" fill="#1F2328">✓ ai-review.properties.json</text><text x="54" y="408" font-size="12" fill="#57606A">JSON gültig, Octicon</text><text x="38" y="438" font-size="13" fill="#1F2328">✓ ai-review.yml</text><text x="54" y="456" font-size="12" fill="#57606A">actionlint: 0 Fehler</text>
+  <rect x="24" y="624" width="30" height="22" rx="11" fill="#57606A"/>
+  <text x="31" y="639" font-size="12" font-weight="bold" fill="#FFFFFF">F4</text><text x="70" y="639" font-size="12" fill="#57606A">Nit: GITHUB_TOKEN hat pull-requests: write, nichts nutzt es</text>
+  <rect x="24" y="596" width="30" height="22" rx="11" fill="#57606A"/>
+  <text x="31" y="611" font-size="12" font-weight="bold" fill="#FFFFFF">F3</text><text x="70" y="611" font-size="12" fill="#57606A">Nit: nur der erste Kommentar je Thread, line ist bei veralteten null</text>
+  <rect x="24" y="568" width="30" height="22" rx="11" fill="#BC4C00"/>
+  <text x="31" y="583" font-size="12" font-weight="bold" fill="#FFFFFF">F2</text><text x="70" y="583" font-size="12" fill="#57606A">Klein: eine im PR committete review-summary.md wird gepostet</text>
+</svg>
