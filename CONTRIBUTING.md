@@ -40,6 +40,8 @@ Nach `</summary>` eine Leerzeile lassen, sonst zeigt GitHub darin kein Markdown 
 Bilder im Branch unter `docs/pr-assets/` ablegen und mit der Adresse des Commits einbinden:
 `https://github.com/delfi-systems/<repo>/blob/<commit>/docs/pr-assets/<name>.svg?raw=true`
 
+Die Bilder kommen mit dem Squash nach `main` und bleiben dort; das ist gewollt, sie belegen den Pull Request. Die Adresse mit dem Commit gilt auch nach dem Merge.
+
 ## Review-Kommentar
 
 ```markdown
