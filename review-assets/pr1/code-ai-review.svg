@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 975" width="1120" height="975" font-family="Arial, Helvetica, sans-serif">
+<rect width="1120" height="975" fill="#ffffff"/>
+<text x="28" y="40" font-size="22" font-weight="700" fill="#1f2328">ai-review.yml: Token lesbar, Freigabe nur per Prompt verboten</text>
+<text x="28" y="66" font-size="14" fill="#57606a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">workflow-templates/ai-review.yml · Zeilen 20–50 (Zeile 44 umbrochen) · PR #1 @ b95a0e5</text>
+<rect x="20" y="82" width="1080" height="713" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="70" y="107" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">20</text>
+<text x="84" y="107" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">jobs:</text>
+<text x="70" y="128" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">21</text>
+<text x="84" y="128" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">  review:</text>
+<text x="70" y="149" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">22</text>
+<text x="84" y="149" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">    # Drafts are not reviewed; pull requests from forks get no secrets.</text>
+<rect x="21" y="155" width="1078" height="21" fill="#f1f3f5"/>
+<rect x="21" y="155" width="4" height="21" fill="#868e96"/>
+<text x="70" y="170" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">23</text>
+<text x="84" y="170" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">    if: github.event.pull_request.draft == false &amp;&amp; github.event.pull_request.head.repo.full_name == github.repository</text>
+<circle cx="1076" cy="165.5" r="10" fill="#868e96"/>
+<text x="1076" y="170" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">7</text>
+<text x="70" y="191" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">24</text>
+<text x="84" y="191" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">    runs-on: ubuntu-latest</text>
+<text x="70" y="212" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">25</text>
+<text x="84" y="212" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">    timeout-minutes: 20</text>
+<text x="70" y="233" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">26</text>
+<text x="84" y="233" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">    steps:</text>
+<rect x="21" y="239" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="239" width="4" height="21" fill="#c62828"/>
+<text x="70" y="254" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">27</text>
+<text x="84" y="254" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">      - uses: actions/checkout@v4</text>
+<circle cx="1076" cy="249.5" r="10" fill="#c62828"/>
+<text x="1076" y="254" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<rect x="21" y="260" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="260" width="4" height="21" fill="#c62828"/>
+<text x="70" y="275" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">28</text>
+<text x="84" y="275" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">        with:</text>
+<rect x="21" y="281" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="281" width="4" height="21" fill="#c62828"/>
+<text x="70" y="296" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">29</text>
+<text x="84" y="296" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          fetch-depth: 0</text>
+<text x="70" y="317" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">30</text>
+<text x="84" y="317" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve"></text>
+<text x="70" y="338" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">31</text>
+<text x="84" y="338" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">      - name: App token</text>
+<text x="70" y="359" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">32</text>
+<text x="84" y="359" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">        id: app-token</text>
+<rect x="21" y="365" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="365" width="4" height="21" fill="#c62828"/>
+<text x="70" y="380" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">33</text>
+<text x="84" y="380" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">        uses: actions/create-github-app-token@v2</text>
+<circle cx="1076" cy="375.5" r="10" fill="#c62828"/>
+<text x="1076" y="380" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<rect x="21" y="386" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="386" width="4" height="21" fill="#c62828"/>
+<text x="70" y="401" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">34</text>
+<text x="84" y="401" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">        with:</text>
+<rect x="21" y="407" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="407" width="4" height="21" fill="#c62828"/>
+<text x="70" y="422" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">35</text>
+<text x="84" y="422" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          app-id: ${{ secrets.REVIEW_APP_ID }}</text>
+<rect x="21" y="428" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="428" width="4" height="21" fill="#c62828"/>
+<text x="70" y="443" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">36</text>
+<text x="84" y="443" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          private-key: ${{ secrets.REVIEW_APP_KEY }}</text>
+<text x="70" y="464" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">37</text>
+<text x="84" y="464" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve"></text>
+<text x="70" y="485" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">38</text>
+<text x="84" y="485" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">      - name: Review</text>
+<text x="70" y="506" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">39</text>
+<text x="84" y="506" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">        uses: anthropics/claude-code-action@v1</text>
+<text x="70" y="527" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">40</text>
+<text x="84" y="527" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">        with:</text>
+<text x="70" y="548" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">41</text>
+<text x="84" y="548" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          github_token: ${{ steps.app-token.outputs.token }}</text>
+<text x="70" y="569" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">42</text>
+<text x="84" y="569" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}</text>
+<text x="70" y="590" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">43</text>
+<text x="84" y="590" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          claude_args: |</text>
+<text x="70" y="611" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">44</text>
+<text x="84" y="611" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">            --allowedTools "mcp__github_inline_comment__create_inline_comment,</text>
+<rect x="21" y="617" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="617" width="4" height="21" fill="#c62828"/>
+<text x="70" y="632" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">↪</text>
+<text x="84" y="632" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">              Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*),</text>
+<circle cx="1076" cy="627.5" r="10" fill="#c62828"/>
+<text x="1076" y="632" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<rect x="21" y="638" width="1078" height="21" fill="#fdecec"/>
+<rect x="21" y="638" width="4" height="21" fill="#c62828"/>
+<text x="70" y="653" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">↪</text>
+<text x="84" y="653" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">              Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*)"</text>
+<circle cx="1076" cy="648.5" r="10" fill="#c62828"/>
+<text x="1076" y="653" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="70" y="674" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">45</text>
+<text x="84" y="674" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">          prompt: |</text>
+<text x="70" y="695" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">46</text>
+<text x="84" y="695" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">            REPO: ${{ github.repository }}</text>
+<text x="70" y="716" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">47</text>
+<text x="84" y="716" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">            PR: #${{ github.event.pull_request.number }}</text>
+<text x="70" y="737" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">48</text>
+<text x="84" y="737" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve"></text>
+<text x="70" y="758" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">49</text>
+<text x="84" y="758" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">            Review this pull request.</text>
+<rect x="21" y="764" width="1078" height="21" fill="#fff4e0"/>
+<rect x="21" y="764" width="4" height="21" fill="#e08a00"/>
+<text x="70" y="779" font-size="12.5" text-anchor="end" fill="#8c959f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">50</text>
+<text x="84" y="779" font-size="12.5" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" xml:space="preserve">            1. Read CONTRIBUTING.md of the organisation (delfi-systems/.github) and AGENTS.md of this repository, if present, …</text>
+<circle cx="1076" cy="774.5" r="10" fill="#e08a00"/>
+<text x="1076" y="779" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="38" cy="843" r="10" fill="#c62828"/>
+<text x="38" y="847.5" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="58" y="848" font-size="15" fill="#b71c1c">checkout legt das Token in .git/config ab; Claude kann es lesen (Read, git diff --no-index) und mit gh pr comment posten</text>
+<circle cx="38" cy="873" r="10" fill="#c62828"/>
+<text x="38" y="877.5" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="58" y="878" font-size="15" fill="#b71c1c">gh pr review:* erlaubt auch --approve; das App-Token hat alle Rechte der App. „Never approve“ steht nur im Prompt</text>
+<circle cx="38" cy="903" r="10" fill="#e08a00"/>
+<text x="38" y="907.5" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="58" y="908" font-size="15" fill="#a15c00">CONTRIBUTING.md der Organisation ist im Job nicht erreichbar: nicht ausgecheckt, kein gh api, kein WebFetch</text>
+<circle cx="38" cy="933" r="10" fill="#868e96"/>
+<text x="38" y="937.5" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">7</text>
+<text x="58" y="938" font-size="15" fill="#495057">Nit: Dependabot-PRs bekommen diese Secrets nicht → Schritt „App token“ wird rot</text>
+</svg>
