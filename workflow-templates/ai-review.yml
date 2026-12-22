@@ -4,6 +4,10 @@
 #   CLAUDE_CODE_OAUTH_TOKEN         access for Claude Code
 # Backstop outside this file: the review App must not count as an approver
 # (required reviews from code owners, no ruleset bypass for the App).
+# Real boundary of the App: on pull_request this file comes from the pull request, so anyone who
+# can push a branch can read REVIEW_APP_KEY or drop the permission-* limits below. Install the
+# review App with only Contents: read, Pull requests: write (Metadata: read) and only on the
+# repositories that use this workflow; the permission-* inputs bound one token, not the key.
 name: AI Review
 
 on:
@@ -12,7 +16,8 @@ on:
 
 concurrency:
   group: ai-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Queue instead of cancel: a cancelled run could leave inline findings without their summary.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -20,8 +25,9 @@ permissions:
 
 jobs:
   review:
-    # Drafts are not reviewed; pull requests from forks and from Dependabot get no secrets.
-    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    # Drafts are not reviewed; pull requests from forks get no secrets, and bots (Dependabot,
+    # Renovate, other Apps) are rejected by the action, so they are skipped here.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !endsWith(github.actor, '[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,6 +57,35 @@ jobs:
           permission-contents: read
           permission-pull-requests: write
 
+      # Earlier inline findings with their thread state, so the review does not repeat them
+      # (Claude gets no gh api). One JSON object per thread: path, line, resolved, outdated, text.
+      - name: Earlier inline findings
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p .review-context
+          gh api graphql --paginate -F owner="$OWNER" -F name="$NAME" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      isResolved isOutdated path line
+                      comments(first: 1) { nodes { author { login } body } }
+                    }
+                  }
+                }
+              }
+            }' \
+            --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+                  | {path, line, resolved: .isResolved, outdated: .isOutdated,
+                     author: .comments.nodes[0].author.login, text: .comments.nodes[0].body}' \
+            > .review-context/inline-findings.jsonl
+
       - name: Review
         uses: anthropics/claude-code-action@v1
         with:
@@ -58,10 +93,14 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # acceptEdits makes the allowlist strict (the action's default auto mode only pre-approves it);
           # workspace writes stay allowed for the summary file in step 5.
+          # No allowed command takes a file argument: Read(...) deny rules do not cover files that an
+          # allowed Bash command opens (e.g. gh ... --body-file .git/config), so Claude posts nothing
+          # with gh; the step after this one posts the summary. cp, mv, ln and sed are denied so that
+          # acceptEdits cannot copy .git/config into the summary file.
           claude_args: |
             --permission-mode acceptEdits
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review --comment:*),Bash(gh pr comment:*)"
-            --disallowedTools "Bash(gh pr review --approve:*),Bash(gh pr review --request-changes:*),Bash(gh pr merge:*),Bash(gh api:*),Read(./.git/**)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --disallowedTools "Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh pr merge:*),Bash(gh api:*),Bash(cp:*),Bash(mv:*),Bash(ln:*),Bash(sed:*),Read(./.git/**)"
           prompt: |
             REPO: ${{ github.repository }}
             PR: #${{ github.event.pull_request.number }}
@@ -70,11 +109,27 @@ jobs:
             1. Read `.org-defaults/CONTRIBUTING.md` (the organisation guide) and AGENTS.md of this repository, if present, and follow them.
             2. Read the diff with `gh pr diff ${{ github.event.pull_request.number }}` and the affected files where needed.
                For the commit list use `gh pr view ${{ github.event.pull_request.number }} --json commits`.
-            3. Read earlier reviews with `gh pr view ${{ github.event.pull_request.number }} --json reviews`.
+            3. Read earlier reviews with `gh pr view ${{ github.event.pull_request.number }} --json reviews`
+               and earlier inline findings with their thread state in `.review-context/inline-findings.jsonl`.
                Do not repeat findings that the new commits did not touch.
             4. Post every new concrete finding as an inline comment: location (file:line), problem, suggested fix, severity (blocker, major, minor, nit).
-            5. Finish with exactly one summary review via `gh pr review --comment --body-file <file> ${{ github.event.pull_request.number }}`.
+            5. Finish with exactly one summary: write it to `review-summary.md` in the workspace root and do not post it;
+               the workflow posts it as a review comment.
                Write it in German and in two parts: "## Für Menschen" (a few lines, a picture if one helps),
                then all detail inside <details><summary>Für Agents</summary> ... </details>.
-               Name the earlier findings that are now resolved.
+               List each finding with file:line, and name the earlier findings that are now resolved.
             Never approve, never merge, never push. A person gives the approval.
+
+      - name: Post summary
+        if: always() && hashFiles('review-summary.md') != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          test -f review-summary.md && test ! -L review-summary.md
+          # Refuse a summary that looks like it carries a credential.
+          if grep -Eq 'gh[opsu]_[A-Za-z0-9]{20,}|x-access-token|sk-ant-|AUTHORIZATION:' review-summary.md; then
+            echo "review-summary.md looks like it contains a credential, not posted" >&2
+            exit 1
+          fi
+          gh pr review "$PR" --comment --body-file review-summary.md
