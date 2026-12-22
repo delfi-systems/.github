@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" font-family="Arial, Helvetica, sans-serif">
+  <title>ai-review.yml Zeilen 59-64 und 76: die Sperre auf .git greift nicht für --body-file</title>
+  <rect width="960" height="430" fill="#FFFFFF"/>
+  <text x="24" y="34" font-size="18" font-weight="bold" fill="#024488">workflow-templates/ai-review.yml (Kopf 2dc00e0) – B1 markiert</text>
+
+  <rect x="24" y="50" width="912" height="190" rx="8" fill="#F6F8FA" stroke="#D0D7DE"/>
+  <g font-family="Menlo, Consolas, 'Courier New', monospace" font-size="12">
+    <g fill="#8C959F" text-anchor="end">
+      <text x="56" y="76">59</text>
+      <text x="56" y="96">60</text>
+      <text x="56" y="116">61</text>
+      <text x="56" y="136">62</text>
+      <text x="56" y="156">63</text>
+      <text x="56" y="176">↪</text>
+      <text x="56" y="196">64</text>
+      <text x="56" y="230">76</text>
+    </g>
+    <g fill="#1F2328">
+      <text x="140.2" y="76"># acceptEdits makes the allowlist strict (...)</text>
+      <text x="140.2" y="96"># workspace writes stay allowed for the summary file in step 5.</text>
+      <text x="140.2" y="116">claude_args: |</text>
+      <text x="154.7" y="136">--permission-mode acceptEdits</text>
+      <text x="154.7" y="156">--allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),</text>
+      <text x="263.0" y="176">Bash(gh pr view:*),Bash(gh pr review --comment:*),Bash(gh pr comment:*)"</text>
+      <text x="154.7" y="196">--disallowedTools "Bash(gh pr review --approve:*),...,Bash(gh api:*),Read(./.git/**)"</text>
+      <text x="176.4" y="230">5. Finish with exactly one summary review via `gh pr review --comment --body-file &lt;file&gt; N`.</text>
+    </g>
+  </g>
+  <rect x="397.3" y="162" width="381.6" height="19" rx="3" fill="none" stroke="#CF222E" stroke-width="2"/>
+  <rect x="650.1" y="182" width="114.4" height="19" rx="3" fill="none" stroke="#BF8700" stroke-width="2"/>
+  <rect x="679.0" y="216" width="136.0" height="19" rx="3" fill="none" stroke="#CF222E" stroke-width="2"/>
+
+  <g font-size="13.5" fill="#1F2328">
+    <rect x="24" y="256" width="912" height="160" rx="8" fill="#FFF5F5" stroke="#CF222E"/>
+    <text x="40" y="282" font-weight="bold" fill="#CF222E">B1: Die Sperre gilt nur für das Read-Werkzeug, nicht für Dateipfade in erlaubten Bash-Befehlen</text>
+    <text x="40" y="308">Erlaubt durch Zeile 63, obwohl Zeile 64 .git sperrt:</text>
+    <text x="60" y="332" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="12.5">gh pr comment &lt;nr&gt; --body-file .git/config        → origin-URL mit App-Token im Kommentar</text>
+    <text x="60" y="354" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="12.5">gh pr review --comment --body-file /proc/self/environ &lt;nr&gt;   → Umgebung inkl. OAuth-Token (plausibel)</text>
+    <text x="40" y="384">Vorschlag: keine gh-Schreibbefehle für Claude. Claude schreibt nur review-summary.md, ein eigener Schritt danach postet sie;</text>
+    <text x="40" y="404">Inline-Befunde weiter über das MCP-Werkzeug (nimmt nur Text, liest keine Dateien).</text>
+  </g>
+</svg>

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Arial, Helvetica, sans-serif">
+  <title>Überblick: was der PR anlegt und wo die Befunde sitzen (Kopf 2dc00e0)</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606A"/>
+    </marker>
+  </defs>
+  <rect width="960" height="520" fill="#FFFFFF"/>
+  <text x="24" y="36" font-size="20" font-weight="bold" fill="#024488">delfi-systems/.github #1 – Vorlagen für alle Repositories</text>
+  <text x="24" y="60" font-size="13" fill="#57606A">Kopf 2dc00e0 · grün = geprüft und in Ordnung · rot/orange = Befund</text>
+
+  <!-- left: templates, all fine -->
+  <g>
+    <rect x="24" y="80" width="300" height="300" rx="10" fill="#F0F7F1" stroke="#2DA44E" stroke-width="1.5"/>
+    <text x="40" y="106" font-size="15" font-weight="bold" fill="#1A7F37">Vorlagen und Leitfaden</text>
+    <g font-size="13" fill="#1F2328">
+      <text x="40" y="136">✓ PULL_REQUEST_TEMPLATE.md</text>
+      <text x="58" y="154" fill="#57606A" font-size="12">rendert sauber (POST /markdown)</text>
+      <text x="40" y="182">✓ ISSUE_TEMPLATE/bug.md, feature.md</text>
+      <text x="58" y="200" fill="#57606A" font-size="12">Front Matter gültig, zwei Teile</text>
+      <text x="40" y="228">✓ ISSUE_TEMPLATE/config.yml</text>
+      <text x="58" y="246" fill="#57606A" font-size="12">Schema github-issue-config gültig</text>
+      <text x="40" y="274">✓ CONTRIBUTING.md, README.md</text>
+      <text x="40" y="302">✓ assets/ablauf.svg, org-defaults.svg</text>
+      <text x="58" y="320" fill="#57606A" font-size="12">xmllint gültig, LF, UTF-8 ohne BOM</text>
+      <text x="40" y="348">✓ ai-review.properties.json</text>
+      <text x="58" y="366" fill="#57606A" font-size="12">gültiges JSON, Octicon vorhanden</text>
+    </g>
+  </g>
+
+  <!-- right: workflow pipeline -->
+  <rect x="352" y="80" width="584" height="420" rx="10" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="368" y="106" font-size="15" font-weight="bold" fill="#024488">workflow-templates/ai-review.yml – Ablauf eines Laufs</text>
+
+  <g font-size="12.5">
+    <rect x="368" y="122" width="168" height="54" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+    <text x="378" y="144" fill="#1F2328">pull_request, gleiches Repo</text>
+    <text x="378" y="162" fill="#57606A">Workflow aus dem PR-Stand</text>
+
+    <rect x="560" y="122" width="168" height="54" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+    <text x="570" y="144" fill="#1F2328">checkout ohne Credentials</text>
+    <text x="570" y="162" fill="#57606A">+ .org-defaults (Leitfaden)</text>
+
+    <rect x="752" y="122" width="168" height="54" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+    <text x="762" y="144" fill="#1F2328">App-Token</text>
+    <text x="762" y="162" fill="#57606A">contents:read, PR:write</text>
+
+    <line x1="536" y1="149" x2="558" y2="149" stroke="#57606A" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="728" y1="149" x2="750" y2="149" stroke="#57606A" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="368" y="200" width="552" height="120" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+    <text x="378" y="222" fill="#1F2328" font-weight="bold">claude-code-action@v1 (acceptEdits, Allowlist strikt)</text>
+    <text x="378" y="242" fill="#57606A">Aktion schreibt das App-Token in .git/config (origin-URL);</text>
+    <text x="378" y="260" fill="#57606A">Bash-Kindprozesse erben CLAUDE_CODE_OAUTH_TOKEN und GH_TOKEN.</text>
+    <text x="378" y="284" fill="#1F2328">Read(./.git/**) gesperrt – aber nur für das Read-Werkzeug</text>
+    <text x="378" y="304" fill="#CF222E" font-weight="bold">gh pr comment / review --body-file &lt;beliebiger Pfad&gt; liest trotzdem</text>
+    <line x1="644" y1="176" x2="644" y2="198" stroke="#57606A" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="368" y="344" width="552" height="54" rx="6" fill="#FFFFFF" stroke="#D0D7DE"/>
+    <text x="378" y="366" fill="#1F2328">Inline-Befunde (MCP) + eine Zusammenfassung (gh pr review --comment)</text>
+    <text x="378" y="386" fill="#57606A">Frühere Reviews: nur Review-Texte sichtbar, keine Inline-Kommentare</text>
+    <line x1="644" y1="320" x2="644" y2="342" stroke="#57606A" stroke-width="1.5" marker-end="url(#arr)"/>
+  </g>
+
+  <!-- finding badges -->
+  <g font-size="12.5">
+    <circle cx="908" cy="302" r="14" fill="#CF222E"/><text x="908" y="307" text-anchor="middle" fill="#FFFFFF" font-weight="bold">B1</text>
+    <circle cx="908" cy="148" r="14" fill="#BF8700"/><text x="908" y="153" text-anchor="middle" fill="#FFFFFF" font-weight="bold">B2</text>
+    <circle cx="530" cy="118" r="13" fill="#8C959F"/><text x="530" y="123" text-anchor="middle" fill="#FFFFFF" font-weight="bold">B3</text>
+    <circle cx="908" cy="384" r="14" fill="#8C959F"/><text x="908" y="389" text-anchor="middle" fill="#FFFFFF" font-weight="bold">B4</text>
+  </g>
+
+  <g font-size="12.5" fill="#1F2328">
+    <circle cx="380" cy="424" r="7" fill="#CF222E"/><text x="394" y="429"><tspan font-weight="bold">B1 Fehler:</tspan> Sperre auf .git umgehbar, Token-Abfluss per --body-file</text>
+    <circle cx="380" cy="446" r="7" fill="#BF8700"/><text x="394" y="451"><tspan font-weight="bold">B2 Klein:</tspan> App-Schlüssel liegt bei jedem PR; permission-* begrenzt ihn nicht</text>
+    <circle cx="380" cy="468" r="7" fill="#8C959F"/><text x="394" y="473"><tspan font-weight="bold">B3 Nit:</tspan> andere Bots (renovate, github-actions) → roter Lauf</text>
+    <circle cx="380" cy="490" r="7" fill="#8C959F"/><text x="394" y="495"><tspan font-weight="bold">B4/B5 Nit:</tspan> Inline-Befunde früher nicht lesbar; Abbruch ohne Zusammenfassung</text>
+  </g>
+
+  <text x="24" y="410" font-size="13" font-weight="bold" fill="#024488">Frühere Runden</text>
+  <g font-size="12.5" fill="#1F2328">
+    <text x="24" y="432">15 Befunde: 13 erledigt</text>
+    <text x="24" y="452">teilweise: F2 Token in .git/config (→ B1)</text>
+    <text x="24" y="472">teilweise: F4 Wiederholungen (→ B4)</text>
+  </g>
+</svg>
