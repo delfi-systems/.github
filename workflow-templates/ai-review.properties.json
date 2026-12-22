@@ -1,0 +1,6 @@
+{
+  "name": "AI Review",
+  "description": "KI-Review für Pull Requests: Inline-Befunde und eine Zusammenfassung in zwei Teilen, nie Freigabe oder Merge.",
+  "iconName": "octicon code-review",
+  "categories": ["Code Review"]
+}

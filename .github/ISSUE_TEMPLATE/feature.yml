@@ -1,0 +1,45 @@
+name: Wunsch
+description: Eine neue Funktion oder eine Verbesserung.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Visual first.** Zuerst ein Bild, dann wenige Sätze. Alle Einzelheiten kommen unten in den eingeklappten Teil „Für Agents“.
+  - type: textarea
+    id: bild
+    attributes:
+      label: Für Menschen – Bild
+      description: Skizze, Diagramm oder ein erzeugtes Bild der gewünschten Oberfläche. Bei einer bestehenden Oberfläche ein Screenshot der echten App, die Stelle markiert. Datei hier hineinziehen.
+      placeholder: "![Wunsch](…)"
+    validations:
+      required: true
+  - type: textarea
+    id: kurz
+    attributes:
+      label: Für Menschen – in drei Sätzen
+      description: Was soll möglich werden, für wen, und warum jetzt?
+    validations:
+      required: true
+  - type: textarea
+    id: agents
+    attributes:
+      label: Für Agents
+      description: Alle Einzelheiten. Die Überschriften ausfüllen, den Rahmen stehen lassen.
+      value: |
+        <details>
+        <summary>Für Agents</summary>
+
+        #### Ziel und Nutzen
+
+        #### Abnahme (wann ist es fertig?)
+        - [ ]
+
+        #### Betroffene Repositories, Dateien, Schnittstellen
+
+        #### Verworfene Wege und offene Fragen
+
+        </details>
+    validations:
+      required: true
