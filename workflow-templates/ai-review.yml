@@ -1,0 +1,196 @@
+# AI review for pull requests. Starter from the organisation template.
+# Needs three repository or organisation secrets (names only, never values in this file):
+#   REVIEW_APP_ID, REVIEW_APP_KEY   GitHub App the review is posted as
+#   CLAUDE_CODE_OAUTH_TOKEN         access for Claude Code
+# Backstop outside this file: the review App must not count as an approver
+# (required reviews from code owners, no ruleset bypass for the App).
+# Real boundary of the App: on pull_request this file comes from the pull request, so anyone who
+# can push a branch can read REVIEW_APP_KEY or drop the permission-* limits below. Install the
+# review App with only Contents: read, Pull requests: write (Metadata: read) and only on the
+# repositories that use this workflow; the permission-* inputs bound one token, not the key.
+#
+# Token split: Claude runs with the read-only workflow token only. The App token is minted after
+# Claude has finished, in the step that posts what Claude wrote to .review-output/, so it is never
+# in Claude's environment, in .git/config or in any file Claude can read.
+name: AI Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  # Queue instead of cancel: a cancelled run could leave a review half posted.
+  cancel-in-progress: false
+
+# The workflow token is the only GitHub token Claude sees, so it stays read-only.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  review:
+    # Drafts are not reviewed; pull requests from forks get no secrets, and bots (Dependabot,
+    # Renovate, other Apps) are rejected by the action, so they are skipped here.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !endsWith(github.actor, '[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The checkout token stays out of .git/config.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Organisation guide, read-only, outside the reviewed tree.
+      - uses: actions/checkout@v4
+        with:
+          repository: delfi-systems/.github
+          path: .org-defaults
+          sparse-checkout: CONTRIBUTING.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Earlier inline findings with their thread state and the latest replies, so the review does
+      # not repeat them (Claude gets no gh api). One JSON object per thread.
+      # Also clears .review-output/: only what Claude writes in this run gets posted, never a file
+      # from the pull request branch.
+      - name: Prepare review context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          rm -rf .review-output .review-context
+          mkdir .review-output .review-context
+          # shellcheck disable=SC2016 # $owner, $name, $pr are GraphQL variables, not shell
+          gh api graphql --paginate -F owner="$OWNER" -F name="$NAME" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      isResolved isOutdated path line originalLine
+                      finding: comments(first: 1) { nodes { id author { login } body } }
+                      recent: comments(last: 3) { nodes { id author { login } body } }
+                    }
+                  }
+                }
+              }
+            }' \
+            --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+                  | .finding.nodes[0] as $f
+                  | {path, line: (.line // .originalLine), resolved: .isResolved, outdated: .isOutdated,
+                     author: $f.author.login, text: $f.body,
+                     replies: [.recent.nodes[] | select(.id != $f.id) | {author: .author.login, text: .body}]}' \
+            > .review-context/inline-findings.jsonl
+
+      - name: Review
+        id: review
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Read-only workflow token (contents: read, pull-requests: read). Claude posts nothing itself.
+          github_token: ${{ github.token }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # dontAsk denies every tool that is not allowed below; file writes only in .review-output/.
+          # Claude needs no git (the diff comes from gh pr diff), and git would show the token the
+          # action writes into the origin URL, so git is denied as well.
+          claude_args: |
+            --permission-mode dontAsk
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Edit(./.review-output/**)"
+            --disallowedTools "Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh pr merge:*),Bash(gh api:*),Bash(git:*),Read(./.git/**),Edit(./.git/**)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR: #${{ github.event.pull_request.number }}
+
+            Review this pull request.
+            1. Read `.org-defaults/CONTRIBUTING.md` (the organisation guide) and AGENTS.md of this repository, if present, and follow them.
+            2. Read the diff with `gh pr diff ${{ github.event.pull_request.number }}` and the affected files where needed.
+               For the commit list use `gh pr view ${{ github.event.pull_request.number }} --json commits`.
+            3. Read earlier reviews with `gh pr view ${{ github.event.pull_request.number }} --json reviews`
+               and earlier inline findings with their thread state and replies in `.review-context/inline-findings.jsonl`.
+               Do not repeat findings that the new commits did not touch.
+            4. You cannot post anything. Write every new concrete finding to `.review-output/inline-comments.json`,
+               a JSON array of objects {"path": "file", "line": 12, "side": "RIGHT", "body": "..."}
+               (optional "start_line" for a range). line is the line number in the new file, inside a hunk of the diff.
+               body names the problem, the suggested fix and the severity (blocker, major, minor, nit).
+               Write `[]` if there is no new finding.
+            5. Write exactly one summary to `.review-output/summary.md`. The workflow posts it together with the inline findings.
+               Write it in German and in two parts: "## Für Menschen" (a few lines, a picture if one helps),
+               then all detail inside <details><summary>Für Agents</summary> ... </details>.
+               List each finding with file:line, and name the earlier findings that are now resolved.
+            Never approve, never merge, never push. A person gives the approval.
+
+      # From here on Claude is gone. The App token exists only in the two steps below.
+      - name: App token
+        id: app-token
+        if: steps.review.outcome == 'success' && hashFiles('.review-output/summary.md') != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.REVIEW_APP_ID }}
+          private-key: ${{ secrets.REVIEW_APP_KEY }}
+          # Only what posting a review needs, not every permission of the App.
+          permission-contents: read
+          permission-pull-requests: write
+
+      # Posts the summary and the inline findings as one review (event COMMENT, never APPROVE).
+      # If GitHub refuses a comment line, each finding is posted alone and the ones without a
+      # matching diff line are appended to the summary.
+      - name: Post review
+        if: steps.app-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          out=.review-output
+          summary="$out/summary.md"
+          comments="$out/inline-comments.json"
+          test -d "$out" && test ! -L "$out"
+          test -f "$summary" && test ! -L "$summary"
+          if [ -e "$comments" ] || [ -L "$comments" ]; then
+            test -f "$comments" && test ! -L "$comments"
+          else
+            echo '[]' > "$RUNNER_TEMP/empty-comments.json"
+            comments="$RUNNER_TEMP/empty-comments.json"
+          fi
+          # Backstop only: refuse text that looks like it carries a credential.
+          if grep -Eiq 'gh[opsur]_[A-Za-z0-9]{20,}|github_pat_|x-access-token|sk-ant-|authorization:' "$summary" "$comments"; then
+            echo "review output looks like it contains a credential, not posted" >&2
+            exit 1
+          fi
+          # Keep only well-formed findings with the fields the API accepts, at most 50.
+          jq -c '
+            if type == "array" then . else error("inline-comments.json is not a JSON array") end
+            | map(select(type == "object" and (.path | type) == "string" and (.line | type) == "number"
+                         and (.body | type) == "string")
+                  | (if .side == "LEFT" then "LEFT" else "RIGHT" end) as $side
+                  | {path, line: (.line | floor), side: $side, body}
+                    + (if (.start_line | type) == "number" and .start_line < .line
+                       then {start_line: (.start_line | floor), start_side: $side} else {} end))
+            | .[:50]' "$comments" > "$RUNNER_TEMP/comments.json"
+          jq -n --rawfile body "$summary" --slurpfile c "$RUNNER_TEMP/comments.json" --arg sha "$HEAD_SHA" \
+            '{commit_id: $sha, event: "COMMENT", body: $body, comments: $c[0]}' > "$RUNNER_TEMP/review.json"
+          if gh api -X POST "repos/$REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/review.json" > /dev/null; then
+            exit 0
+          fi
+          echo "::warning::Review with inline findings refused, posting the findings one by one"
+          : > "$RUNNER_TEMP/unplaced.md"
+          while IFS= read -r c; do
+            if ! jq --arg sha "$HEAD_SHA" '. + {commit_id: $sha}' <<< "$c" \
+                 | gh api -X POST "repos/$REPO/pulls/$PR/comments" --input - > /dev/null; then
+              jq -r '"\n#### `\(.path):\(.line)`\n\n\(.body)\n"' <<< "$c" >> "$RUNNER_TEMP/unplaced.md"
+            fi
+          done < <(jq -c '.[]' "$RUNNER_TEMP/comments.json")
+          if [ -s "$RUNNER_TEMP/unplaced.md" ]; then
+            printf '\n\n### Befunde ohne passende Diff-Zeile\n' | cat "$summary" - "$RUNNER_TEMP/unplaced.md" > "$RUNNER_TEMP/body.md"
+          else
+            cp "$summary" "$RUNNER_TEMP/body.md"
+          fi
+          jq -n --rawfile body "$RUNNER_TEMP/body.md" --arg sha "$HEAD_SHA" \
+            '{commit_id: $sha, event: "COMMENT", body: $body}' > "$RUNNER_TEMP/review.json"
+          gh api -X POST "repos/$REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/review.json" > /dev/null

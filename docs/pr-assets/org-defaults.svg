@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" font-family="Arial, Helvetica, sans-serif">
+  <title>Ein Ort für die Regeln, zwei Wege zur Wirkung</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#024488"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#FFFFFF"/>
+  <text x="24" y="36" font-size="20" font-weight="bold" fill="#024488">Regeln einmal ablegen, überall wirken lassen</text>
+
+  <!-- source -->
+  <rect x="24" y="70" width="300" height="214" rx="10" fill="#E6ECF4" stroke="#024488" stroke-width="2"/>
+  <text x="174" y="96" font-size="15" font-weight="bold" fill="#024488" text-anchor="middle">delfi-systems/.github  (neu)</text>
+  <text x="44" y="128" font-size="13" fill="#1A1A1A">PULL_REQUEST_TEMPLATE.md</text>
+  <text x="44" y="152" font-size="13" fill="#1A1A1A">ISSUE_TEMPLATE/ bug, feature, config</text>
+  <text x="44" y="176" font-size="13" fill="#1A1A1A">CONTRIBUTING.md  (Leitfaden, Bild)</text>
+  <text x="44" y="200" font-size="13" fill="#1A1A1A">workflow-templates/ ai-review</text>
+  <rect x="44" y="218" width="260" height="50" rx="6" fill="#FFFFFF" stroke="#189E4C" stroke-width="1.5"/>
+  <text x="174" y="240" font-size="12" font-weight="bold" fill="#189E4C" text-anchor="middle">jede Vorlage: Für Menschen (Bild)</text>
+  <text x="174" y="258" font-size="12" font-weight="bold" fill="#024488" text-anchor="middle">+ ▸ Für Agents (eingeklappt)</text>
+
+  <!-- path 1 -->
+  <line x1="324" y1="120" x2="430" y2="104" stroke="#024488" stroke-width="2" marker-end="url(#a)"/>
+  <text x="378" y="98" font-size="11" fill="#555" text-anchor="middle">GitHub</text>
+  <rect x="434" y="70" width="230" height="76" rx="10" fill="#FFFFFF" stroke="#024488" stroke-width="2"/>
+  <text x="549" y="98" font-size="14" font-weight="bold" fill="#1A1A1A" text-anchor="middle">Menschen im Browser</text>
+  <text x="549" y="120" font-size="12" fill="#555" text-anchor="middle">Vorlage erscheint von selbst</text>
+  <text x="549" y="136" font-size="12" fill="#555" text-anchor="middle">in jedem Repository</text>
+
+  <!-- path 2 -->
+  <line x1="324" y1="236" x2="430" y2="236" stroke="#024488" stroke-width="2" marker-end="url(#a)"/>
+  <text x="378" y="228" font-size="11" fill="#555" text-anchor="middle">gitops-Plugin</text>
+  <rect x="434" y="198" width="230" height="76" rx="10" fill="#FFFFFF" stroke="#024488" stroke-width="2"/>
+  <text x="549" y="226" font-size="14" font-weight="bold" fill="#1A1A1A" text-anchor="middle">Jean-Pierre (Claude Code)</text>
+  <text x="549" y="248" font-size="12" fill="#555" text-anchor="middle">schreibt nach Vorlage,</text>
+  <text x="549" y="264" font-size="12" fill="#555" text-anchor="middle">gitops pr prüft beide Teile</text>
+
+  <!-- result -->
+  <line x1="664" y1="108" x2="742" y2="160" stroke="#024488" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="664" y1="236" x2="742" y2="184" stroke="#024488" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="746" y="130" width="190" height="84" rx="10" fill="#E8F5EE" stroke="#189E4C" stroke-width="2"/>
+  <text x="841" y="160" font-size="14" font-weight="bold" fill="#189E4C" text-anchor="middle">PRs, Issues, Reviews</text>
+  <text x="841" y="182" font-size="12" fill="#1A1A1A" text-anchor="middle">gleich aufgebaut,</text>
+  <text x="841" y="198" font-size="12" fill="#1A1A1A" text-anchor="middle">Bild zuerst</text>
+</svg>

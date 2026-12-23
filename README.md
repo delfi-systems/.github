@@ -5,7 +5,7 @@ Dieses Repository gilt für die ganze Organisation `delfi-systems`. GitHub setzt
 | Datei | Wirkung |
 |---|---|
 | `.github/PULL_REQUEST_TEMPLATE.md` | Vorlage für jeden neuen Pull Request |
-| `.github/ISSUE_TEMPLATE/` | Formulare für Fehler und Wünsche |
+| `.github/ISSUE_TEMPLATE/` | Vorlagen für Fehler und Wünsche, Text in zwei Teilen |
 | `CONTRIBUTING.md` | Leitfaden: Branch, Pull Request, Review, Kommentar |
 | `workflow-templates/` | Startvorlage für das KI-Review als GitHub Action |
 
