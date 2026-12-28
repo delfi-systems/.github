@@ -34,11 +34,11 @@
   <!-- 3 Review -->
   <text x="640" y="72" font-size="15" font-weight="bold" fill="#024488" text-anchor="middle">3  Review</text>
   <rect x="540" y="80" width="200" height="56" rx="10" fill="#FFFFFF" stroke="#024488" stroke-width="2"/>
-  <text x="640" y="104" font-size="14" font-weight="bold" fill="#1A1A1A" text-anchor="middle">KI-Review (Jean-Pierre)</text>
-  <text x="640" y="124" font-size="12" fill="#555" text-anchor="middle">Befunde, nie Freigabe</text>
+  <text x="640" y="104" font-size="14" font-weight="bold" fill="#1A1A1A" text-anchor="middle">Evo-Review</text>
+  <text x="640" y="124" font-size="12" fill="#555" text-anchor="middle">Befunde und Urteil</text>
   <rect x="540" y="184" width="200" height="56" rx="10" fill="#FFFFFF" stroke="#024488" stroke-width="2"/>
   <text x="640" y="208" font-size="14" font-weight="bold" fill="#1A1A1A" text-anchor="middle">Menschen</text>
-  <text x="640" y="228" font-size="12" fill="#555" text-anchor="middle">prüfen und geben frei</text>
+  <text x="640" y="228" font-size="12" fill="#555" text-anchor="middle">prüfen mit, können anhalten</text>
 
   <path d="M740 108 C 790 108, 790 158, 816 158" fill="none" stroke="#024488" stroke-width="2"/>
   <path d="M740 212 C 790 212, 790 158, 812 158" fill="none" stroke="#024488" stroke-width="2" marker-end="url(#a)"/>
@@ -46,7 +46,7 @@
   <!-- 4 Merge -->
   <rect x="816" y="118" width="120" height="80" rx="10" fill="#E8F5EE" stroke="#189E4C" stroke-width="2"/>
   <text x="876" y="148" font-size="15" font-weight="bold" fill="#189E4C" text-anchor="middle">4  Merge</text>
-  <text x="876" y="170" font-size="12" fill="#1A1A1A" text-anchor="middle">Mensch, GitHub,</text>
+  <text x="876" y="170" font-size="12" fill="#1A1A1A" text-anchor="middle">Evo oder Mensch,</text>
   <text x="876" y="186" font-size="12" fill="#1A1A1A" text-anchor="middle">Squash</text>
 
   <!-- feedback loop -->

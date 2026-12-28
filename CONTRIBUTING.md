@@ -2,7 +2,7 @@
 
 ![Ablauf: Branch, Pull Request, Review, Merge](https://raw.githubusercontent.com/delfi-systems/.github/main/assets/ablauf.svg)
 
-Ein Anliegen, ein Branch, ein Pull Request. Ein KI-Review und Menschen prüfen, ein Mensch mergt auf GitHub. Jeder Text zeigt zuerst ein Bild.
+Ein Anliegen, ein Branch, ein Pull Request. Evo prüft jeden Pull Request und mergt ihn selbst, wenn das Urteil `pass` ist und alle Gates erfüllt sind; sonst mergt ein Mensch auf GitHub. Jeder Text zeigt zuerst ein Bild.
 
 <details>
 <summary>Für Agents</summary>
@@ -12,8 +12,8 @@ Ein Anliegen, ein Branch, ein Pull Request. Ein KI-Review und Menschen prüfen, 
 1. `main` holen, dann Branch `<typ>/<thema>` oder `<typ>/<ticket>-<thema>` ab dem Stand auf GitHub. Typen: `feat`, `fix`, `refactor`, `docs`, `chore`. Thema englisch, klein, mit Bindestrich.
 2. Commits nach Conventional Commits: `<typ>(<bereich>): <was sich ändert>`, englisch, Befehlsform.
 3. Pull Request als Entwurf öffnen, mit der Vorlage. Fertig: „Ready for review“.
-4. Review durch die KI (Jean-Pierre, lokal, oder die Action) und durch Menschen. Die KI gibt nie frei und mergt nie.
-5. Ein Mensch mergt auf GitHub (Squash). Danach den Branch löschen.
+4. Review durch die KI (Evo als Action, oder lokal Jean-Pierre) und durch Menschen. Das KI-Review gibt nie frei; Evo schreibt ein Urteil `pass` oder `block`.
+5. Merge (Squash), danach ist der Branch weg. Bei Urteil `pass` und erfüllten Gates mergt Evo (siehe README dieses Repositorys). Sonst mergt ein Mensch auf GitHub und löscht den Branch; Änderungen unter `.github/workflows/` mergt immer ein Mensch. Anhalten: Label `evo: hold`.
 
 Mit Claude Code: das Plugin `gitops` aus `delfi-systems/skills` führt diese Schritte aus und prüft den Pull-Request-Text.
 
