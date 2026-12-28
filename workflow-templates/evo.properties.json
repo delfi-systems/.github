@@ -1,0 +1,6 @@
+{
+  "name": "Evo Review",
+  "description": "Agentisches Review für jeden Pull Request: Inline-Befunde, Zusammenfassung in zwei Teilen und ein Urteil (pass oder block) für den Merge.",
+  "iconName": "octicon code-review",
+  "categories": ["Automation"]
+}

@@ -1,0 +1,27 @@
+# Evo Review: every pull request gets an agentic review, posted by the review App.
+# The work happens in the organisation's reusable workflow; this file only calls it.
+# Secrets (organisation level, names only): EVO_REVIEW_APP_ID, EVO_REVIEW_APP_KEY, CLAUDE_CODE_OAUTH_TOKEN.
+# Keep the name "Evo Review": evo-merge.yml starts on the completion of the workflow with this name.
+name: Evo Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: evo-review-${{ github.event.pull_request.number }}
+  # Queue instead of cancel: a cancelled run could leave a review half posted.
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  review:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: delfi-systems/.github/.github/workflows/evo-review.yml@main
+    secrets:
+      EVO_REVIEW_APP_ID: ${{ secrets.EVO_REVIEW_APP_ID }}
+      EVO_REVIEW_APP_KEY: ${{ secrets.EVO_REVIEW_APP_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
