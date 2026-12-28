@@ -12,10 +12,14 @@
 # into its default branch, all gates must hold (the job summary lists each pull request):
 #   (b) not a draft, from this repository
 #   (d) no label "evo: hold" (case ignored)
-#   (a) a trusted Evo Review run for the head commit says pass. Trusted means: run of
-#       .github/workflows/evo.yml, event pull_request, exactly one job, calling
-#       <owner>/.github/.github/workflows/evo-review.yml on refs/heads/main. Its verdict names
-#       this repository, this pull request, this head commit and the current base branch.
+#   (a) every Evo Review run of this pull request on the head commit is trusted, ended green on
+#       its first attempt and says pass; a skipped one (draft, bot) holds no verdict and does not
+#       count. Trusted means: run of .github/workflows/evo.yml, event pull_request, exactly one
+#       job, calling <owner>/.github/.github/workflows/evo-review.yml on refs/heads/main. Each
+#       verdict names this repository, this pull request, this head commit and its own run and
+#       attempt; the newest one names the current base branch. One block, a red or re-run run, or
+#       a missing or unreadable verdict means no merge on this commit, so reopening the pull
+#       request or re-running the review cannot replace a block.
 #   (e) no changed file under .github/ and no agent config (.claude/, CLAUDE.md, AGENTS.md, .mcp.json,
 #       ...); such changes are always merged by a person
 #   (c) every other workflow run, check run and commit status on that commit finished green;
@@ -129,7 +133,7 @@ jobs:
           }
 
           evaluate() {
-            local p="$work/pr" gate verdict="" run_id n f jobs changed listed failed pending reviewed_base
+            local p="$work/pr" gate verdict="" run_id n f jobs conclusion attempt newest changed listed failed pending reviewed_base
             rm -rf "$p"
             mkdir -p "$p"
             sha=""
@@ -159,7 +163,10 @@ jobs:
               return 0
             fi
 
-            # (a) Review runs of this pull request on this commit, newest first.
+            # (a) Every Evo Review run of this pull request on this commit counts, newest first, not
+            # only the newest one: a block in any of them, a run that did not end green, a re-run or
+            # an unreadable verdict means no merge on this commit. Closing and reopening the pull
+            # request or re-running the review therefore cannot replace a block; a new commit can.
             gate="(a) Review-Urteil"
             gh api --paginate "repos/$repo/actions/runs?head_sha=$sha&per_page=100" \
               | jq -s '[.[].workflow_runs[]]' > "$p/runs.json"
@@ -175,42 +182,60 @@ jobs:
               decide wait "$gate" "Evo Review läuft noch."
               return 0
             fi
-            for run_id in $(jq -r '.[] | select(.conclusion == "success") | .id' "$p/evo-runs.json"); do
+            mkdir -p "$p/verdicts"
+            : > "$p/verdicts.txt"
+            for run_id in $(jq -r '.[].id' "$p/evo-runs.json"); do
               # The run itself, not only its artifact: caller file, called workflow, number of jobs.
               # A run of another pull request with the same head (for example into another base)
               # could otherwise hand in a verdict written by a changed caller file.
               gh api "repos/$repo/actions/runs/$run_id" > "$p/run.json"
               if ! jq -e --arg wf "$REVIEW_WORKFLOW" --arg sha "$sha" --arg evo "$evo_path" '
                      ((.path // "") | sub("@.*$"; "")) == $evo and .event == "pull_request"
-                     and .head_sha == $sha and .conclusion == "success"
+                     and .head_sha == $sha
                      and ((.referenced_workflows // []) | length == 1
                           and ((.[0].path // "") | sub("@.*$"; "")) == $wf
                           and .[0].ref == "refs/heads/main")' "$p/run.json" > /dev/null; then
                 decide comment "$gate" "Der Evo-Review-Lauf ${run_id} für diesen Commit ruft nicht den Review-Workflow der Organisation auf main auf. Ein Mensch prüft und mergt."
                 return 0
               fi
-              jobs=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq .total_count)
+              gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" > "$p/jobs.json"
+              jobs=$(jq .total_count "$p/jobs.json")
               if [ "$jobs" != 1 ]; then
                 decide comment "$gate" "Der Evo-Review-Lauf ${run_id} für diesen Commit hat ${jobs} Jobs statt einem. Ein Mensch prüft und mergt."
                 return 0
               fi
+              # The review job did not run (draft, bot): this run holds no verdict.
+              if [ "$(jq -r '.jobs[0].conclusion // ""' "$p/jobs.json")" = skipped ]; then
+                continue
+              fi
+              conclusion=$(jq -r '.conclusion // ""' "$p/run.json")
+              if [ "$conclusion" != success ]; then
+                decide comment "$gate" "Der Evo-Review-Lauf ${run_id} für diesen Commit endete mit ${conclusion:-unbekannt}. Jeder Lauf auf dem Commit zählt; ein neuer Commit startet ein neues Review."
+                return 0
+              fi
+              attempt=$(jq -r '.run_attempt // ""' "$p/run.json")
+              if [ "$attempt" != 1 ]; then
+                decide comment "$gate" "Der Evo-Review-Lauf ${run_id} für diesen Commit wurde neu gestartet (Versuch ${attempt}). Ein neu gestarteter Lauf ersetzt kein Urteil; ein neuer Commit startet ein neues Review."
+                return 0
+              fi
               n=$(gh api "repos/$repo/actions/runs/$run_id/artifacts?name=evo-verdict" \
                     --jq '[.artifacts[] | select(.name == "evo-verdict" and .expired == false)] | length')
-              if [ "$n" -eq 0 ]; then
-                # Skipped review (draft, bot) or an expired verdict: an older run may still hold one.
-                continue
+              if [ "$n" -ne 1 ]; then
+                decide comment "$gate" "Das Urteil des Evo-Review-Laufs ${run_id} fehlt oder ist abgelaufen. Ein neuer Commit startet ein neues Review."
+                return 0
               fi
               rm -rf "$p/verdict"
               gh run download "$run_id" --repo "$repo" --name evo-verdict --dir "$p/verdict"
               f="$p/verdict/verdict.json"
-              if ! { [ "$n" -eq 1 ] && [ -f "$f" ] && [ ! -L "$f" ] && jq -e -s --arg repo "$repo" --arg sha "$sha" '
+              if ! { [ -f "$f" ] && [ ! -L "$f" ] && jq -e -s --arg repo "$repo" --arg sha "$sha" --argjson run "$run_id" '
                        length == 1 and (.[0] | type == "object"
                          and (.verdict == "pass" or .verdict == "block")
                          and (.blockers | type) == "array"
                          and .headSha == $sha
                          and (.pr | type) == "number"
                          and .repo == $repo
-                         and (.baseRef | type) == "string")' "$f" > /dev/null; }; then
+                         and (.baseRef | type) == "string"
+                         and .runId == $run and .runAttempt == 1)' "$f" > /dev/null; }; then
                 decide comment "$gate" "Das Urteil im Evo-Review-Lauf ${run_id} ist unlesbar."
                 return 0
               fi
@@ -218,21 +243,29 @@ jobs:
               if [ "$(jq -r .pr "$f")" != "$pr" ]; then
                 continue
               fi
-              verdict="$f"
-              break
+              cp "$f" "$p/verdicts/$run_id.json"
+              echo "$run_id" >> "$p/verdicts.txt"
             done
-            if [ -z "$verdict" ]; then
+            if [ ! -s "$p/verdicts.txt" ]; then
               decide skip "$gate" "Kein Urteil für diesen Pull Request und Commit (Entwürfe und Bots prüft Evo nicht)."
               return 0
             fi
-            reviewed_base=$(jq -r .baseRef "$verdict")
-            if [ "$reviewed_base" != "$base" ]; then
-              decide comment "$gate" "Das Review galt dem Ziel-Branch \`${reviewed_base}\`, der Pull Request zielt jetzt auf \`${base}\`. Ein neuer Push oder ein neuer Review-Lauf entscheidet."
-              return 0
-            fi
+            newest=$(head -n 1 "$p/verdicts.txt")
+            verdict="$p/verdicts/$newest.json"
             if [ "$(jq -r .verdict "$verdict")" != pass ]; then
               # The review itself says why; no second comment.
               decide skip "$gate" "Urteil block (offene Befunde der Stufe blocker oder major: $(jq '.blockers | length' "$verdict"))."
+              return 0
+            fi
+            while IFS= read -r run_id; do
+              if [ "$(jq -r .verdict "$p/verdicts/$run_id.json")" != pass ]; then
+                decide comment "$gate" "Ein früherer Evo-Review-Lauf (${run_id}) für denselben Commit sagt block. Jedes Urteil auf dem Commit zählt, ein späteres pass ersetzt es nicht; ein neuer Commit startet ein neues Review."
+                return 0
+              fi
+            done < "$p/verdicts.txt"
+            reviewed_base=$(jq -r .baseRef "$verdict")
+            if [ "$reviewed_base" != "$base" ]; then
+              decide comment "$gate" "Das Review galt dem Ziel-Branch \`${reviewed_base}\`, der Pull Request zielt jetzt auf \`${base}\`. Ein neuer Commit startet ein neues Review."
               return 0
             fi
 
