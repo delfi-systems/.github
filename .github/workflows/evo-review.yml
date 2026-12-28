@@ -1,0 +1,312 @@
+# Evo Review: reusable workflow for pull requests in every repository of the organisation.
+# Called from workflow-templates/evo.yml (on: pull_request). The caller passes three secrets by
+# name (names only, never values in any file):
+#   EVO_REVIEW_APP_ID, EVO_REVIEW_APP_KEY   GitHub App the review is posted as
+#   CLAUDE_CODE_OAUTH_TOKEN                 access for Claude Code
+#
+# Token split: Claude runs with the read-only workflow token only. The App token is minted after
+# Claude has finished, in the steps that post what Claude wrote to .review-output/, so it is never
+# in Claude's environment, in .git/config or in any file Claude can read.
+#
+# Verdict: Claude also writes .review-output/verdict.json. A shell step (not Claude) validates it
+# strictly (missing or invalid means block), and uploads the artifact evo-verdict
+# {verdict, blockers, headSha, pr, repo}. evo-merge.yml merges only on verdict pass.
+#
+# Real boundary of the review App: on pull_request the caller file comes from the pull request, so
+# anyone who can push a branch can change it. Install the review App with only Contents: read,
+# Pull requests: write (Metadata: read). Changes under .github/workflows/ are never merged by Evo.
+name: Evo Review (reusable)
+
+on:
+  workflow_call:
+    secrets:
+      EVO_REVIEW_APP_ID:
+        required: true
+      EVO_REVIEW_APP_KEY:
+        required: true
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+# The workflow token is the only GitHub token Claude sees, so it stays read-only.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  review:
+    name: Evo Review
+    # Drafts are not reviewed; pull requests from forks get no secrets, and bots (Dependabot,
+    # Renovate, other Apps) are rejected by the action, so they are skipped here.
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && !endsWith(github.actor, '[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: evo-review-job-${{ github.event.pull_request.number }}
+      # Queue instead of cancel: a cancelled run could leave a review half posted.
+      cancel-in-progress: false
+    steps:
+      # The checkout token stays out of .git/config.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Organisation guide, read-only, outside the reviewed tree.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/.github
+          path: .org-defaults
+          sparse-checkout: CONTRIBUTING.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Earlier inline findings with their thread state and the latest replies, so the review does
+      # not repeat them (Claude gets no gh api). One JSON object per thread.
+      # Also clears .review-output/: only what Claude writes in this run gets posted, never a file
+      # from the pull request branch.
+      - name: Prepare review context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          rm -rf .review-output .review-context
+          mkdir .review-output .review-context
+          # shellcheck disable=SC2016 # $owner, $name, $pr are GraphQL variables, not shell
+          gh api graphql --paginate -F owner="$OWNER" -F name="$NAME" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      isResolved isOutdated path line originalLine
+                      finding: comments(first: 1) { nodes { id author { login } body } }
+                      recent: comments(last: 3) { nodes { id author { login } body } }
+                    }
+                  }
+                }
+              }
+            }' \
+            --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+                  | .finding.nodes[0] as $f
+                  | {path, line: (.line // .originalLine), resolved: .isResolved, outdated: .isOutdated,
+                     author: $f.author.login, text: $f.body,
+                     replies: [.recent.nodes[] | select(.id != $f.id) | {author: .author.login, text: .body}]}' \
+            > .review-context/inline-findings.jsonl
+
+      - name: Review
+        id: review
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Read-only workflow token (contents: read, pull-requests: read). Claude posts nothing itself.
+          github_token: ${{ github.token }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # dontAsk denies every tool that is not allowed below; file writes only in .review-output/.
+          # Claude needs no git (the diff comes from gh pr diff), and git would show the token the
+          # action writes into the origin URL, so git is denied as well.
+          claude_args: |
+            --permission-mode dontAsk
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Edit(./.review-output/**)"
+            --disallowedTools "Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh pr merge:*),Bash(gh api:*),Bash(git:*),Read(./.git/**),Edit(./.git/**)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR: #${{ github.event.pull_request.number }}
+
+            Review this pull request.
+            1. Read `.org-defaults/CONTRIBUTING.md` (the organisation guide) and AGENTS.md of this repository, if present, and follow them.
+            2. Read the diff with `gh pr diff ${{ github.event.pull_request.number }}` and the affected files where needed.
+               For the commit list use `gh pr view ${{ github.event.pull_request.number }} --json commits`.
+            3. Read earlier reviews with `gh pr view ${{ github.event.pull_request.number }} --json reviews`
+               and earlier inline findings with their thread state and replies in `.review-context/inline-findings.jsonl`.
+               Do not repeat findings that the new commits did not touch.
+            4. You cannot post anything. Write every new concrete finding to `.review-output/inline-comments.json`,
+               a JSON array of objects {"path": "file", "line": 12, "side": "RIGHT", "severity": "major", "body": "..."}
+               (optional "start_line" for a range). line is the line number in the new file, inside a hunk of the diff.
+               severity is one of blocker, major, minor, nit. body names the problem, the suggested fix and the severity.
+               Write `[]` if there is no new finding.
+            5. Write exactly one summary to `.review-output/summary.md`. The workflow posts it together with the inline findings
+               and puts the verdict on top. Write it in German and in two parts: "## Für Menschen" (a few lines, a picture if one helps),
+               then all detail inside <details><summary>Für Agents</summary> ... </details>.
+               List each finding with file:line, and name the earlier findings that are now resolved.
+            6. Write the verdict to `.review-output/verdict.json`, exactly one JSON object:
+               {"verdict": "pass" | "block", "blockers": [{"path": "file", "line": 12, "why": "..."}]}
+               verdict is "block" if and only if at least one finding of severity blocker or major is open:
+               a new one from step 4, or an earlier one that is neither resolved nor fixed by the new commits.
+               blockers lists exactly those open findings (line may be null); for "pass" it is [].
+               The workflow merges on "pass" once every check is green, so judge strictly.
+            Never approve, never merge, never push.
+
+      # From here on Claude is gone. This step has no token: it checks what Claude wrote, decides the
+      # verdict and prepares the review and the artifact in $RUNNER_TEMP, where Claude never wrote.
+      - name: Check review output
+        id: check
+        env:
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTOMERGE: ${{ vars.EVO_AUTOMERGE }}
+        run: |
+          set -euo pipefail
+          out=.review-output
+          summary="$out/summary.md"
+          comments="$out/inline-comments.json"
+          verdict="$out/verdict.json"
+          work="$RUNNER_TEMP/evo-review"
+          rm -rf "$work"
+          mkdir -p "$work/artifact"
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PR" =~ ^[0-9]+$ ]]
+          test -d "$out" && test ! -L "$out"
+          test -f "$summary" && test ! -L "$summary"
+          if [ -e "$comments" ] || [ -L "$comments" ]; then
+            test -f "$comments" && test ! -L "$comments"
+          else
+            echo '[]' > "$work/empty-comments.json"
+            comments="$work/empty-comments.json"
+          fi
+          # Anything but a regular file counts as a missing verdict, and a missing verdict is block.
+          verdict_src=/dev/null
+          if [ -f "$verdict" ] && [ ! -L "$verdict" ]; then
+            verdict_src="$verdict"
+          fi
+          # Backstop only: refuse text that looks like it carries a credential.
+          if grep -Eiq 'gh[opsur]_[A-Za-z0-9]{20,}|github_pat_|x-access-token|sk-ant-|authorization:' \
+               "$summary" "$comments" "$verdict_src"; then
+            echo "review output looks like it contains a credential, not posted" >&2
+            exit 1
+          fi
+
+          # Inline findings: keep only well-formed ones with the fields the API accepts, at most 50.
+          jq -c '
+            if type == "array" then . else error("inline-comments.json is not a JSON array") end
+            | map(select(type == "object" and (.path | type) == "string" and (.line | type) == "number"
+                         and (.body | type) == "string")
+                  | (if .side == "LEFT" then "LEFT" else "RIGHT" end) as $side
+                  | {path, line: (.line | floor), side: $side, body}
+                    + (if (.start_line | type) == "number" and .start_line < .line
+                       then {start_line: (.start_line | floor), start_side: $side} else {} end))
+            | .[:50]' "$comments" > "$work/comments.json"
+          # New findings marked blocker or major block the merge, whatever verdict.json says.
+          jq -c '
+            [.[] | select(type == "object" and ((.severity // "") | tostring | ascii_downcase) as $s
+                          | $s == "blocker" or $s == "major")
+                 | {path: ((.path // "") | tostring | .[:300]),
+                    line: (if (.line | type) == "number" then (.line | floor) else null end),
+                    why: ((.body // "") | tostring | .[:500])}]' "$comments" > "$work/severe.json"
+
+          # verdict.json: exactly one object {verdict: pass|block, blockers: [{path, line, why}]}.
+          if [ "$verdict_src" != /dev/null ] && jq -e -s '
+                if length != 1 then error("expected exactly one JSON value") else .[0] end
+                | if type == "object"
+                     and (.verdict == "pass" or .verdict == "block")
+                     and (.blockers | type) == "array"
+                     and all(.blockers[]; type == "object" and (.path | type) == "string"
+                                          and (.why | type) == "string"
+                                          and ((.line | type) == "number" or .line == null))
+                  then . else error("verdict.json does not match the schema") end
+                | {verdict,
+                   blockers: [.blockers[] | {path: .path[:300],
+                                             line: (if (.line | type) == "number" then (.line | floor) else null end),
+                                             why: .why[:500]}]}' \
+               "$verdict" > "$work/claimed.json" 2> "$work/verdict-error.txt"; then
+            :
+          else
+            echo "::warning::verdict.json missing or invalid, verdict is block"
+            jq -n '{verdict: "block", blockers: [{path: "", line: null, why: "verdict.json fehlt oder ist ungültig."}]}' \
+              > "$work/claimed.json"
+          fi
+
+          # Final verdict, written by this step only: block if and only if there is a blocker.
+          jq -n --slurpfile v "$work/claimed.json" --slurpfile s "$work/severe.json" \
+                --arg sha "$HEAD_SHA" --argjson pr "$PR" --arg repo "$REPO" '
+            ($v[0].blockers + $s[0]) as $b
+            | (if $v[0].verdict == "block" and ($b | length) == 0
+               then [{path: "", line: null, why: "Das Review meldet block ohne Einzelheiten."}] else $b end) as $b
+            | {verdict: (if ($b | length) > 0 then "block" else "pass" end),
+               blockers: $b[:50], headSha: $sha, pr: $pr, repo: $repo}' > "$work/artifact/verdict.json"
+          result=$(jq -r .verdict "$work/artifact/verdict.json")
+          count=$(jq '.blockers | length' "$work/artifact/verdict.json")
+
+          # Review body: verdict for people on top, Claude's summary, verdict for agents at the end.
+          automerge=$(printf '%s' "$AUTOMERGE" | tr '[:upper:]' '[:lower:]')
+          if [ "$result" = pass ] && [[ "$automerge" =~ ^(false|0|no|off)$ ]]; then
+            line='**Evo-Urteil: bereit zum Merge.** Keine offenen Befunde der Stufe blocker oder major. Automatischer Merge ist hier ausgeschaltet, ein Mensch mergt.'
+          elif [ "$result" = pass ]; then
+            # shellcheck disable=SC2016 # the backticks are Markdown, not command substitution
+            line='**Evo-Urteil: bereit zum Merge.** Keine offenen Befunde der Stufe blocker oder major. Evo mergt automatisch, sobald alle Prüfungen grün sind (anhalten: Label `evo: hold`).'
+          else
+            line="**Evo-Urteil: blockiert.** Offene Befunde der Stufe blocker oder major: ${count}. Kein automatischer Merge, bis sie behoben sind."
+          fi
+          {
+            printf '## Für Menschen\n\n%s\n\n' "$line"
+            # Claude's own first "## Für Menschen" heading is dropped, the line above opens that part.
+            awk 'BEGIN { first = 1 } first && /^##[[:space:]]+Für Menschen[[:space:]]*$/ { first = 0; next } { print }' "$summary"
+            printf '\n<details>\n<summary>Für Agents: Evo-Urteil</summary>\n\n~~~~json\n'
+            jq . "$work/artifact/verdict.json"
+            printf '~~~~\n\n</details>\n'
+          } > "$work/body.md"
+          echo "verdict=$result" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Evo Review: ${result}"
+            echo ""
+            echo "Commit \`${HEAD_SHA}\`, offene Befunde der Stufe blocker oder major: ${count}."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.EVO_REVIEW_APP_ID }}
+          private-key: ${{ secrets.EVO_REVIEW_APP_KEY }}
+          # Only what posting a review needs, not every permission of the App.
+          permission-contents: read
+          permission-pull-requests: write
+
+      # Posts the body and the inline findings as one review (event COMMENT, never APPROVE).
+      # If GitHub refuses a comment line, each finding is posted alone and the ones without a
+      # matching diff line are appended to the body.
+      - name: Post review
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/evo-review"
+          jq -n --rawfile body "$work/body.md" --slurpfile c "$work/comments.json" --arg sha "$HEAD_SHA" \
+            '{commit_id: $sha, event: "COMMENT", body: $body, comments: $c[0]}' > "$work/review.json"
+          if gh api -X POST "repos/$REPO/pulls/$PR/reviews" --input "$work/review.json" > /dev/null; then
+            exit 0
+          fi
+          echo "::warning::Review with inline findings refused, posting the findings one by one"
+          : > "$work/unplaced.md"
+          while IFS= read -r c; do
+            if ! jq --arg sha "$HEAD_SHA" '. + {commit_id: $sha}' <<< "$c" \
+                 | gh api -X POST "repos/$REPO/pulls/$PR/comments" --input - > /dev/null; then
+              jq -r '"\n#### `\(.path):\(.line)`\n\n\(.body)\n"' <<< "$c" >> "$work/unplaced.md"
+            fi
+          done < <(jq -c '.[]' "$work/comments.json")
+          if [ -s "$work/unplaced.md" ]; then
+            printf '\n\n### Befunde ohne passende Diff-Zeile\n' | cat "$work/body.md" - "$work/unplaced.md" > "$work/body-all.md"
+          else
+            cp "$work/body.md" "$work/body-all.md"
+          fi
+          jq -n --rawfile body "$work/body-all.md" --arg sha "$HEAD_SHA" \
+            '{commit_id: $sha, event: "COMMENT", body: $body}' > "$work/review.json"
+          gh api -X POST "repos/$REPO/pulls/$PR/reviews" --input "$work/review.json" > /dev/null
+
+      # Uploaded only after the review is visible on the pull request. evo-merge.yml reads it.
+      - name: Upload verdict
+        uses: actions/upload-artifact@v4
+        with:
+          name: evo-verdict
+          path: ${{ runner.temp }}/evo-review/artifact/verdict.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
