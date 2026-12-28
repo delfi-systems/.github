@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Leitfaden für Pull Requests, Reviews und Kommentare
+    url: https://github.com/delfi-systems/.github/blob/main/CONTRIBUTING.md
+    about: Wie bei Delfi Branch, Pull Request, Review und Kommentar aussehen (visual first).
