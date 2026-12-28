@@ -1,6 +1,0 @@
-{
-  "name": "Evo Merge",
-  "description": "Mergt nach einem Evo-Review mit Urteil pass automatisch (Squash), wenn alle Gates erfüllt sind. Workflow-Änderungen mergt immer ein Mensch.",
-  "iconName": "octicon git-merge",
-  "categories": ["Automation"]
-}

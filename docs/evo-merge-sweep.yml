@@ -1,0 +1,25 @@
+# Evo Merge sweep: copy to .github/workflows/evo-merge.yml of exactly ONE repository of the
+# organisation that only admins can push to. Not a workflow template on purpose: no other
+# repository runs it.
+# Secrets of that repository only (names only, never values in any file): EVO_MERGE_APP_ID,
+# EVO_MERGE_APP_KEY. Never an organisation secret visible to other repositories: every branch
+# pusher of a repository that can see the key could read it with a pull_request workflow.
+# Every 30 minutes (and on demand, "Run workflow") it merges pull requests in every repository the
+# merge App is installed on, after a passing Evo Review and only if every gate holds
+# (.github/workflows/evo-merge.yml of delfi-systems/.github lists them).
+name: Evo Merge
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sweep:
+    permissions: {}
+    uses: delfi-systems/.github/.github/workflows/evo-merge.yml@main
+    secrets:
+      EVO_MERGE_APP_ID: ${{ secrets.EVO_MERGE_APP_ID }}
+      EVO_MERGE_APP_KEY: ${{ secrets.EVO_MERGE_APP_KEY }}

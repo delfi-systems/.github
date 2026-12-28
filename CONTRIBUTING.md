@@ -13,7 +13,7 @@ Ein Anliegen, ein Branch, ein Pull Request. Evo prüft jeden Pull Request und me
 2. Commits nach Conventional Commits: `<typ>(<bereich>): <was sich ändert>`, englisch, Befehlsform.
 3. Pull Request als Entwurf öffnen, mit der Vorlage. Fertig: „Ready for review“.
 4. Review durch die KI (Evo als Action, oder lokal Jean-Pierre) und durch Menschen. Das KI-Review gibt nie frei; Evo schreibt ein Urteil `pass` oder `block`.
-5. Merge (Squash), danach ist der Branch weg. Bei Urteil `pass` und erfüllten Gates mergt Evo (siehe README dieses Repositorys). Sonst mergt ein Mensch auf GitHub und löscht den Branch; Änderungen unter `.github/workflows/` mergt immer ein Mensch. Anhalten: Label `evo: hold`.
+5. Merge (Squash), danach ist der Branch weg. Bei Urteil `pass` und erfüllten Gates mergt Evo (siehe README dieses Repositorys). Sonst mergt ein Mensch auf GitHub und löscht den Branch; Änderungen unter `.github/` und an Agent-Konfiguration (`.claude/`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`) mergt immer ein Mensch. Anhalten: Label `evo: hold`.
 
 Mit Claude Code: das Plugin `gitops` aus `delfi-systems/skills` führt diese Schritte aus und prüft den Pull-Request-Text.
 
