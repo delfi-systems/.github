@@ -1,0 +1,348 @@
+# Evo Merge: reusable workflow that merges a pull request after a passing Evo Review.
+# Called from workflow-templates/evo-merge-caller.yml (on: workflow_run of "Evo Review", completed).
+# workflow_run always runs the definition on the default branch, never one from the pull request.
+# No LLM runs here: every decision below is a plain check in the shell.
+#
+# Secrets passed by the caller by name (names only, never values in any file):
+#   EVO_REVIEW_APP_ID, EVO_REVIEW_APP_KEY   App that posts the comment when Evo does not merge
+#   EVO_MERGE_APP_ID, EVO_MERGE_APP_KEY     App that merges; its token exists only in the merge step
+#
+# Gates, all must hold (the job summary lists each one):
+#   (a) the review run succeeded, its artifact evo-verdict exists and says pass
+#   (b) the pull request is open, not a draft, from this repository, head still at the reviewed commit
+#   (c) every check run and commit status on that commit is green (Evo workflows excluded); waits up to 10 min
+#   (d) no label "evo: hold"
+#   (e) no changed file under .github/workflows/ (such changes are always merged by a person)
+#   (f) repository variable EVO_AUTOMERGE is not false
+#   (g) the pull request targets the default branch
+# If a gate fails, the run ends green without a merge and, where it helps, one comment explains why.
+name: Evo Merge (reusable)
+
+on:
+  workflow_call:
+    secrets:
+      EVO_REVIEW_APP_ID:
+        required: true
+      EVO_REVIEW_APP_KEY:
+        required: true
+      EVO_MERGE_APP_ID:
+        required: true
+      EVO_MERGE_APP_KEY:
+        required: true
+
+# The workflow token only reads. Writing goes through the two App tokens below.
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: read
+  statuses: read
+
+jobs:
+  merge:
+    name: Evo Merge
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    concurrency:
+      group: evo-merge-job-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
+    steps:
+      - name: Gates
+        id: gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SELF_RUN_ID: ${{ github.run_id }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          RUN_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          AUTOMERGE: ${{ vars.EVO_AUTOMERGE }}
+          WAIT_SECONDS: "600"
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/evo-merge"
+          rm -rf "$work"
+          mkdir -p "$work"
+          pr=""
+          sha=""
+          if [[ "$RUN_PR" =~ ^[0-9]+$ ]]; then pr="$RUN_PR"; fi
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$RUN_WORKFLOW_ID" =~ ^[0-9]+$ ]]
+
+          {
+            echo "### Evo Merge: Gates"
+            echo ""
+            echo "| Gate | erfüllt | Einzelheiten |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cell() { printf '%s' "$1" | tr '|\n' '/ '; }
+          ok() { echo "| $1 | ja | $(cell "$2") |" >> "$GITHUB_STEP_SUMMARY"; }
+          # Ends the step green without a merge. $3 = yes posts the reason as one comment.
+          stop() {
+            local notify="$3"
+            echo "| $1 | nein | $(cell "$2") |" >> "$GITHUB_STEP_SUMMARY"
+            printf '\n**Kein Merge.** %s\n' "$2" >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$2" > "$work/reason.md"
+            if [ -z "$pr" ]; then notify=no; fi
+            {
+              echo "merge=false"
+              echo "notify=$notify"
+              echo "pr=$pr"
+              echo "sha=$sha"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          # Short list of names for a sentence: at most five, then an ellipsis.
+          names() { jq -r "$1"' | unique | (.[:5] | join(", ")) + (if length > 5 then ", …" else "" end)' "$work/checks.json"; }
+
+          # (a) Review run, artifact and verdict.
+          gate="(a) Review-Urteil"
+          if [ "$RUN_HEAD_REPO" != "$REPO" ]; then
+            stop "$gate" "Pull Request aus einem Fork; Evo mergt nur Branches dieses Repositorys." no
+          fi
+          case "$RUN_CONCLUSION" in
+            success) ;;
+            # Cancelled or skipped runs were replaced by a newer run or did not apply; nothing to say.
+            cancelled|skipped|neutral|stale) stop "$gate" "Der Review-Lauf endete mit ${RUN_CONCLUSION}, es gibt kein Urteil." no ;;
+            *) stop "$gate" "Der Review-Lauf ist nicht erfolgreich durchgelaufen (${RUN_CONCLUSION}), es gibt kein Urteil." yes ;;
+          esac
+          artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?name=evo-verdict" \
+                        --jq '[.artifacts[] | select(.name == "evo-verdict" and .expired == false)] | length')
+          if [ "$artifacts" -eq 0 ]; then
+            # The review job was skipped: draft, fork or bot. Those are not reviewed, so not merged either.
+            stop "$gate" "Der Review-Lauf hat kein Urteil hinterlegt (Entwürfe, Forks und Bots prüft Evo nicht)." no
+          fi
+          gh run download "$RUN_ID" --repo "$REPO" --name evo-verdict --dir "$work/verdict"
+          verdict_file="$work/verdict/verdict.json"
+          if ! { [ -f "$verdict_file" ] && [ ! -L "$verdict_file" ] && jq -e -s --arg repo "$REPO" '
+                   length == 1 and (.[0] | type == "object"
+                     and (.verdict == "pass" or .verdict == "block")
+                     and (.blockers | type) == "array"
+                     and (.headSha | type) == "string" and (.headSha | test("^[0-9a-f]{40}$"))
+                     and (.pr | type) == "number" and .pr > 0 and .pr == (.pr | floor)
+                     and .repo == $repo)' "$verdict_file" > /dev/null; }; then
+            stop "$gate" "Das Urteil im Review-Lauf ist unlesbar." yes
+          fi
+          verdict_pr=$(jq -r .pr "$verdict_file")
+          if [ -n "$pr" ] && [ "$pr" != "$verdict_pr" ]; then
+            stop "$gate" "Urteil und Review-Lauf nennen verschiedene Pull Requests." no
+          fi
+          pr="$verdict_pr"
+          sha=$(jq -r .headSha "$verdict_file")
+          if [ "$sha" != "$RUN_HEAD_SHA" ]; then
+            stop "$gate" "Das Urteil gehört nicht zum Commit des Review-Laufs." yes
+          fi
+          if [ "$(jq -r .verdict "$verdict_file")" != pass ]; then
+            stop "$gate" "Das Review-Urteil ist block (offene Befunde der Stufe blocker oder major: $(jq '.blockers | length' "$verdict_file")), siehe Review." yes
+          fi
+          ok "$gate" "pass für Commit \`${sha:0:12}\` in Pull Request #${pr}"
+
+          # (f) Opt-out per repository. The review already says so, therefore no comment.
+          gate="(f) EVO_AUTOMERGE"
+          automerge=$(printf '%s' "$AUTOMERGE" | tr '[:upper:]' '[:lower:]')
+          if [[ "$automerge" =~ ^(false|0|no|off)$ ]]; then
+            stop "$gate" "Automatischer Merge ist in diesem Repository ausgeschaltet (Variable EVO_AUTOMERGE), ein Mensch mergt." no
+          fi
+          ok "$gate" "nicht false"
+
+          default_branch=$(gh api "repos/$REPO" --jq .default_branch)
+          # (b), (d), (g): state of the pull request. Checked again right before the merge.
+          check_pr() {
+            local when="$1" gate base
+            gh api "repos/$REPO/pulls/$pr" > "$work/pr.json"
+            gate="(b) Pull Request${when}"
+            if [ "$(jq -r .state "$work/pr.json")" != open ]; then
+              stop "$gate" "Der Pull Request ist nicht mehr offen." no
+            fi
+            if [ "$(jq -r .draft "$work/pr.json")" != false ]; then
+              stop "$gate" "Der Pull Request ist ein Entwurf." yes
+            fi
+            if [ "$(jq -r '.head.repo.full_name // ""' "$work/pr.json")" != "$REPO" ]; then
+              stop "$gate" "Pull Request aus einem Fork; Evo mergt nur Branches dieses Repositorys." no
+            fi
+            if [ "$(jq -r .head.sha "$work/pr.json")" != "$sha" ]; then
+              # A push starts a new review, and that review decides. No comment for this one.
+              stop "$gate" "Seit dem Review gibt es neue Commits; das Review des neuen Stands entscheidet." no
+            fi
+            ok "$gate" "offen, kein Entwurf, Stand wie im Review"
+            gate="(d) Label${when}"
+            if jq -e '.labels | any(.name == "evo: hold")' "$work/pr.json" > /dev/null; then
+              stop "$gate" "Das Label \`evo: hold\` ist gesetzt." yes
+            fi
+            ok "$gate" "kein evo: hold"
+            gate="(g) Ziel-Branch${when}"
+            base=$(jq -r .base.ref "$work/pr.json")
+            if [ "$base" != "$default_branch" ]; then
+              stop "$gate" "Ziel ist \`${base}\`, nicht der Standard-Branch \`${default_branch}\`." yes
+            fi
+            ok "$gate" "$default_branch"
+          }
+          check_pr ""
+
+          # (e) Workflow files: always a person. Renames count with their old path too.
+          gate="(e) Workflow-Dateien"
+          changed=$(jq -r .changed_files "$work/pr.json")
+          gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" | jq -s 'add // []' > "$work/files.json"
+          listed=$(jq length "$work/files.json")
+          if [ "$listed" != "$changed" ]; then
+            stop "$gate" "Die Liste der geänderten Dateien ist unvollständig (${listed} von ${changed}), ein Mensch mergt." yes
+          fi
+          jq -r '.[] | .filename, (.previous_filename // empty)' "$work/files.json" \
+            | { grep -E '^\.github/workflows/' || true; } | sort -u > "$work/workflow-files.txt"
+          if [ -s "$work/workflow-files.txt" ]; then
+            stop "$gate" "Der Pull Request ändert Workflow-Dateien ($(head -n 3 "$work/workflow-files.txt" | paste -sd, - | sed 's/,/, /g')). Solche Änderungen mergt immer ein Mensch." yes
+          fi
+          ok "$gate" "$listed Dateien, keine unter .github/workflows/"
+
+          # (c) Checks on the reviewed commit. Runs of the Evo workflows themselves do not count.
+          gate="(c) Prüfungen"
+          own_workflow=$(gh api "repos/$REPO/actions/runs/$SELF_RUN_ID" --jq .workflow_id)
+          deadline=$(( $(date +%s) + WAIT_SECONDS ))
+          while :; do
+            gh api --paginate "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" \
+              | jq -s --argjson a "$RUN_WORKFLOW_ID" --argjson b "$own_workflow" \
+                  '[.[].workflow_runs[] | select(.workflow_id == $a or .workflow_id == $b) | .check_suite_id]' \
+              > "$work/evo-suites.json"
+            gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+              | jq -s '[.[].check_runs[] | {name, status, conclusion, suite: .check_suite.id}]' > "$work/check-runs.json"
+            gh api --paginate "repos/$REPO/commits/$sha/status?per_page=100" \
+              | jq -s '[.[].statuses[] | {name: .context, state}]' > "$work/statuses.json"
+            jq -n --slurpfile evo "$work/evo-suites.json" --slurpfile runs "$work/check-runs.json" \
+                  --slurpfile st "$work/statuses.json" '
+              ($runs[0] | map(select(.suite as $s | $evo[0] | any(. == $s) | not))) as $r
+              | {pending: ([$r[] | select(.status != "completed") | .name]
+                           + [$st[0][] | select(.state == "pending") | .name]),
+                 failed: ([$r[] | select(.status == "completed"
+                                         and ((.conclusion // "") | IN("success", "neutral", "skipped") | not)) | .name]
+                          + [$st[0][] | select(.state == "failure" or .state == "error") | .name]),
+                 total: (($r | length) + ($st[0] | length))}' > "$work/checks.json"
+            failed=$(names .failed)
+            pending=$(names .pending)
+            if [ -n "$failed" ]; then
+              stop "$gate" "Nicht grün: ${failed}." yes
+            fi
+            if [ -z "$pending" ]; then
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              stop "$gate" "Nach $(( WAIT_SECONDS / 60 )) Minuten noch nicht fertig: ${pending}. Ein Mensch mergt, oder ein neuer Review-Lauf versucht es erneut." yes
+            fi
+            echo "waiting for: ${pending}"
+            sleep 30
+          done
+          ok "$gate" "$(jq .total "$work/checks.json") Prüfungen grün (Evo-Workflows ausgenommen)"
+
+          # The wait may have taken minutes: look at the pull request once more.
+          check_pr " (erneut)"
+          {
+            echo "merge=true"
+            echo "notify=no"
+            echo "pr=$pr"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+
+      # The merge App token exists only for the merge call below.
+      - name: Merge token
+        id: merge-token
+        if: steps.gates.outputs.merge == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.EVO_MERGE_APP_ID }}
+          private-key: ${{ secrets.EVO_MERGE_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # --match-head-commit: GitHub refuses the merge if the head moved after the gates.
+      - name: Merge
+        id: merge
+        if: steps.merge-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.merge-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.gates.outputs.pr }}
+          SHA: ${{ steps.gates.outputs.sha }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/evo-merge"
+          # No git checkout here: with --repo, gh deletes only the remote branch.
+          cd "$work"
+          if gh pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$SHA" --delete-branch \
+               > "$work/merge-out.txt" 2>&1; then
+            merged=true
+          elif [ "$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" = MERGED ]; then
+            # Merged, but a later part (deleting the branch) failed.
+            echo "::warning::merged, but: $(head -c 300 "$work/merge-out.txt" | tr '\n' ' ')"
+            merged=true
+          else
+            merged=false
+          fi
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+          if [ "$merged" = true ]; then
+            # shellcheck disable=SC2016 # the backticks are Markdown, not command substitution
+            printf '\n**Gemergt** (Squash), Commit `%s`.\n' "$SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            why=$(head -c 300 "$work/merge-out.txt" | tr '\n' ' ')
+            echo "::warning::merge refused: ${why}"
+            printf 'GitHub hat den Merge abgelehnt: %s\n' "$why" > "$work/reason.md"
+            printf '\n**Kein Merge.** GitHub hat den Merge abgelehnt: %s\n' "$why" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Comments are posted by the review App, which cannot merge.
+      - name: Comment token
+        id: comment-token
+        if: steps.gates.outputs.pr != '' && ((steps.gates.outputs.merge == 'false' && steps.gates.outputs.notify == 'yes') || steps.merge.outputs.merged != '')
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.EVO_REVIEW_APP_ID }}
+          private-key: ${{ secrets.EVO_REVIEW_APP_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+
+      # One comment per pull request, edited in place: why Evo did not merge, or that it merged after all.
+      - name: Comment
+        if: steps.comment-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.comment-token.outputs.token }}
+          BOT: ${{ steps.comment-token.outputs.app-slug }}[bot]
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.gates.outputs.pr }}
+          SHA: ${{ steps.gates.outputs.sha }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/evo-merge"
+          marker='<!-- evo-merge -->'
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+                 | jq -rs --arg bot "$BOT" --arg m "$marker" \
+                     'add // [] | map(select(.user.login == $bot and (.body | startswith($m)))) | last | .id // empty')
+          if [ "$MERGED" = true ]; then
+            # A merge needs no comment; only an earlier "not merged" comment is brought up to date.
+            if [ -z "$id" ]; then exit 0; fi
+            text="**Evo hat gemergt** (Squash, Commit \`${SHA:0:12}\`). Alle Gates waren erfüllt."
+          else
+            text="**Evo hat nicht gemergt.** $(cat "$work/reason.md") Ein Mensch kann selbst mergen; nach dem nächsten Push prüft Evo erneut."
+          fi
+          {
+            printf '%s\n## Für Menschen\n\n%s\n\n' "$marker" "$text"
+            printf '<details>\n<summary>Für Agents</summary>\n\n'
+            # shellcheck disable=SC2016 # the backticks are Markdown, not command substitution
+            printf -- '- Lauf: %s\n- Commit: `%s`\n- Jedes Gate einzeln: Zusammenfassung des Laufs.\n\n</details>\n' "$RUN_URL" "$SHA"
+          } > "$work/comment.md"
+          if [ -n "$id" ]; then
+            jq -n --rawfile body "$work/comment.md" '{body: $body}' \
+              | gh api -X PATCH "repos/$REPO/issues/comments/$id" --input - > /dev/null
+          else
+            jq -n --rawfile body "$work/comment.md" '{body: $body}' \
+              | gh api -X POST "repos/$REPO/issues/$PR/comments" --input - > /dev/null
+          fi
